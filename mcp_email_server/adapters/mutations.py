@@ -237,6 +237,19 @@ class ClassicMutationProvider:
             raise ValueError("Configure drafts_mailbox or provide exactly one special-use Drafts mailbox")
         return drafts[0]
 
+    async def find_reply_identity(
+        self,
+        in_reply_to: str,
+        account: MutationAccountSnapshot,
+    ) -> str | None:
+        return await _bounded_mutation_call(
+            self._handler.incoming_client.find_reply_identity(
+                in_reply_to,
+                account.allowed_from_addresses,
+                list(account.allowed_senders),
+            )
+        )
+
     async def find_junk_mailbox(self) -> str:
         junk_mailbox = await _bounded_mutation_call(self._handler._find_junk_folder())
         if junk_mailbox is None:
@@ -405,6 +418,7 @@ class LocalMutationBackend:
                 email_address=resolved.account.email_address,
                 full_name=resolved.account.full_name,
                 allowed_from_addresses=resolved.account.allowed_from_addresses,
+                derive_reply_from=resolved.account.derive_reply_from,
                 allowed_senders=tuple(resolved.settings.allowed_senders),
                 allowed_recipients=tuple(resolved.settings.allowed_recipients),
                 report_blocked_mutations=resolved.settings.report_blocked_mutations,

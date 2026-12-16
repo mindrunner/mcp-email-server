@@ -388,6 +388,9 @@ class EmailSettings(AccountAttributes):
     sent_folder_name: str | None = None  # Override Sent folder name (auto-detect if None)
     tags: tuple[ImapKeywordTag, ...] = ()
     allowed_from_addresses: SenderEntries = ()
+    # Lets save_draft and send_email replies without from_address answer from the
+    # allowed address the replied-to message was sent to.
+    derive_reply_from: bool = False
     allowed_mutations: list[MutationClass] | None = None
     drafts_mailbox: str | None = None
     allow_protocol_commands: bool = False
@@ -443,6 +446,7 @@ class EmailSettings(AccountAttributes):
         allowed_mutations: list[MutationClass] | None = None,
         drafts_mailbox: str | None = None,
         allow_protocol_commands: bool = False,
+        derive_reply_from: bool = False,
     ) -> EmailSettings:
         for candidate in (password, imap_password, smtp_password):
             if candidate == keyring_store.SENTINEL:
@@ -484,6 +488,7 @@ class EmailSettings(AccountAttributes):
             allowed_mutations=allowed_mutations,
             drafts_mailbox=drafts_mailbox,
             allow_protocol_commands=allow_protocol_commands,
+            derive_reply_from=derive_reply_from,
         )
 
     @classmethod
@@ -556,6 +561,7 @@ class EmailSettings(AccountAttributes):
                 sent_folder_name=os.getenv("MCP_EMAIL_SERVER_SENT_FOLDER_NAME"),
                 drafts_mailbox=os.getenv("MCP_EMAIL_SERVER_DRAFTS_MAILBOX"),
                 allow_protocol_commands=_parse_bool_env(os.getenv("MCP_EMAIL_SERVER_ALLOW_PROTOCOL_COMMANDS"), False),
+                derive_reply_from=_parse_bool_env(os.getenv("MCP_EMAIL_SERVER_DERIVE_REPLY_FROM"), False),
                 allowed_mutations=(
                     list(
                         parse_mutations([

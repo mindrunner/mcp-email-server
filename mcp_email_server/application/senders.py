@@ -124,3 +124,13 @@ def resolve_sender(
     raise SenderPolicyDeniedError(
         "Sender identity is not allowed; omit from_address, check allowed_from_addresses in list_available_accounts, or ask the user to configure it via CLI/UI"
     )
+
+
+def matches_allowed_from_address(address: str, entries: tuple[AllowedFromAddress, ...]) -> bool:
+    """Return True if a bare address matches one configured identity, exactly or as a glob.
+
+    Unlike ``resolve_sender`` the primary address does not count on its own: reply
+    derivation only picks addresses the account lists in allowed_from_addresses.
+    """
+    normalized = address.lower()
+    return any(entry.address == normalized or fnmatchcase(normalized, entry.address) for entry in entries)

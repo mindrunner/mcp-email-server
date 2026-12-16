@@ -70,6 +70,9 @@ class MutationAccountSnapshot:
     email_address: str = field(kw_only=True)
     full_name: str = field(kw_only=True)
     allowed_from_addresses: SenderEntries = field(default=(), kw_only=True)
+    # Lets save_draft and send_email replies without from_address take an allowed
+    # address from the replied-to message. Off means replies use the account From.
+    derive_reply_from: bool = field(default=False, kw_only=True)
 
     tag_registry: ImapKeywordRegistry = field(default_factory=ImapKeywordRegistry)
     allowed_mutations: tuple[MutationClass, ...] = DEFAULT_ALLOWED_MUTATIONS
@@ -506,6 +509,12 @@ class MutationProvider(Protocol):
 
     async def find_drafts_mailbox(self) -> str: ...
 
+    async def find_reply_identity(
+        self,
+        in_reply_to: str,
+        account: MutationAccountSnapshot,
+    ) -> str | None: ...
+
     async def find_archive_mailbox(self, source_mailbox: str) -> str: ...
 
     async def find_junk_mailbox(self) -> str: ...
@@ -760,6 +769,47 @@ def _validate_compose_policy(command: ComposeCommand, account: MutationAccountSn
     ]
     if blocked:
         raise RecipientPolicyDeniedError("recipient policy denied one or more addresses")
+
+
+ComposeCommandT = TypeVar("ComposeCommandT", bound=ComposeCommand)
+
+
+def _reply_identity_applies(command: ComposeCommand, account: MutationAccountSnapshot) -> bool:
+    return (
+        command.from_address is None
+        and command.in_reply_to is not None
+        and account.derive_reply_from
+        and bool(account.allowed_from_addresses)
+    )
+
+
+async def _with_reply_identity(
+    command: ComposeCommandT,
+    provider: MutationProvider,
+    account: MutationAccountSnapshot,
+) -> ComposeCommandT:
+    """Answer from the allowed address the replied-to message was sent to.
+
+    Only applies to replies without an explicit from_address, on accounts with
+    derive_reply_from enabled and a nonempty allowed_from_addresses. The derived
+    address then goes through the same sender policy as an explicit from_address,
+    so the matched identity or the account supplies the display name. No matching
+    message or address keeps the account From; a failed lookup fails the
+    operation rather than silently falling back.
+    """
+    in_reply_to = command.in_reply_to
+    if in_reply_to is None or not _reply_identity_applies(command, account):
+        return command
+    try:
+        identity = await _bounded_provider_effect(provider.find_reply_identity(in_reply_to, account))
+    except TimeoutError:
+        raise MutationProviderError("reply identity lookup timed out") from None
+    if identity is None:
+        return command
+    validate_from_address(identity)
+    derived = replace(command, from_address=identity)
+    _validate_compose_policy(derived, account)
+    return derived
 
 
 def _result_limit_error() -> MutationProviderError:
@@ -1159,7 +1209,8 @@ class SaveDraftService(_MutationWorkflow):
         if mailbox is None:
             mailbox = await _bounded_provider_effect(access.provider.find_drafts_mailbox())
         validate_mailbox_name(mailbox)
-        # Discovery is a read; reopen fresh authority before the independent APPEND.
+        command = await _with_reply_identity(command, access.provider, access.account)
+        # Discovery and the reply lookup are reads; reopen fresh authority before the independent APPEND.
         access = self._open(account)
         require_mutation(access.account.allowed_mutations, "draft")
         if access.account.drafts_mailbox != account.drafts_mailbox:
@@ -1344,6 +1395,12 @@ class SendService(_MutationWorkflow):
         # presence, so both submission workflows check the same non-secret flag.
         self._require_send_capability(account)
         _validate_compose_policy(command, account)
+        if _reply_identity_applies(command, account):
+            # The replied-to message lives in the incoming store; derivation is a
+            # read, so the outgoing authority below is resolved fresh afterwards.
+            incoming = self._open(account, purpose="incoming")
+            require_mutation(incoming.account.allowed_mutations, "send")
+            command = await _with_reply_identity(command, incoming.provider, incoming.account)
         access = self._open(account, purpose="outgoing")
         require_mutation(access.account.allowed_mutations, "send")
         self._require_send_capability(access.account)

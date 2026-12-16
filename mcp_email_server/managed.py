@@ -51,7 +51,7 @@ from mcp_email_server.windows_security import (
     windows_security_supported,
 )
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 SQLITE_BUSY_TIMEOUT_MS = 5_000
 WAL_RETRY_BUSY_TIMEOUT_MS = 100
 MANAGED_KEYRING_SERVICE = "mcp-email-server-managed"
@@ -126,6 +126,7 @@ class _ManagedAuthoritySnapshot:
     sent_folder_name: str | None
     tags: tuple[ImapKeywordTag, ...]
     allowed_from_addresses: SenderEntries
+    derive_reply_from: bool
     allowed_mutations: tuple[MutationClass, ...] | None
     drafts_mailbox: str | None
     allow_protocol_commands: bool
@@ -715,8 +716,22 @@ ALTER TABLE catalog
 """
 _SCHEMA_V8 = _SCHEMA_V7 + _SCHEMA_V8_ADDITIONS
 _SCHEMA_V9_ADDITIONS = "ALTER TABLE managed_account ADD COLUMN allowed_from_addresses_json TEXT NOT NULL DEFAULT '[]';"
-_SCHEMA = _SCHEMA_V8 + _SCHEMA_V9_ADDITIONS
-_MIGRATION_SCHEMAS = {3: _SCHEMA_V3, 4: _SCHEMA_V4, 5: _SCHEMA_V5, 6: _SCHEMA_V6, 7: _SCHEMA_V7, 8: _SCHEMA_V8}
+_SCHEMA_V9 = _SCHEMA_V8 + _SCHEMA_V9_ADDITIONS
+_SCHEMA_V10_ADDITIONS = """
+ALTER TABLE managed_account
+    ADD COLUMN derive_reply_from INTEGER NOT NULL DEFAULT 0
+        CHECK (derive_reply_from IN (0, 1));
+"""
+_SCHEMA = _SCHEMA_V9 + _SCHEMA_V10_ADDITIONS
+_MIGRATION_SCHEMAS = {
+    3: _SCHEMA_V3,
+    4: _SCHEMA_V4,
+    5: _SCHEMA_V5,
+    6: _SCHEMA_V6,
+    7: _SCHEMA_V7,
+    8: _SCHEMA_V8,
+    9: _SCHEMA_V9,
+}
 _OPERATIONAL_SCHEMA = _OPERATIONAL_SCHEMA_V6 + _SCHEMA_V7_ADDITIONS
 _OPERATIONAL_DATABASE_SCHEMA_V6 = (
     """
@@ -915,7 +930,9 @@ class ManagedCatalog:
                 _execute_schema(connection, _SCHEMA_V7_ADDITIONS)
             if version < 8:
                 _execute_schema(connection, _SCHEMA_V8_ADDITIONS)
-            _execute_schema(connection, _SCHEMA_V9_ADDITIONS)
+            if version < 9:
+                _execute_schema(connection, _SCHEMA_V9_ADDITIONS)
+            _execute_schema(connection, _SCHEMA_V10_ADDITIONS)
             _validate_managed_schema(connection, _SCHEMA)
             _validate_managed_invariants(connection)
             updated = connection.execute(
@@ -1087,6 +1104,7 @@ class ManagedCatalog:
         drafts_mailbox: str | None = None,
         allow_protocol_commands: bool = False,
         expected_revision: int | None = None,
+        derive_reply_from: bool = False,
     ) -> str:
         _validate_account_mutation_policy(allowed_mutations, drafts_mailbox)
         if not name.strip() or not full_name.strip() or not email_address.strip():
@@ -1143,11 +1161,12 @@ class ManagedCatalog:
                 )
                 connection.execute(
                     "UPDATE managed_account SET allowed_mutations_json = ?, drafts_mailbox = ?, "
-                    "allow_protocol_commands = ? WHERE id = ?",
+                    "allow_protocol_commands = ?, derive_reply_from = ? WHERE id = ?",
                     (
                         json.dumps(allowed_mutations) if allowed_mutations is not None else None,
                         drafts_mailbox,
                         int(allow_protocol_commands),
+                        int(derive_reply_from),
                         account_id,
                     ),
                 )
@@ -1457,6 +1476,7 @@ class ManagedCatalog:
             sent_folder_name=account["sent_folder_name"],
             tags=_parse_tags_json(account["tags_json"]),
             allowed_from_addresses=_parse_sender_entries(account["allowed_from_addresses_json"]),
+            derive_reply_from=bool(account["derive_reply_from"]),
             allowed_mutations=_parse_mutations_json(account["allowed_mutations_json"])
             if account["allowed_mutations_json"] is not None
             else None,
@@ -1510,6 +1530,7 @@ class ManagedCatalog:
         drafts_mailbox: str | None = None,
         update_drafts_mailbox: bool = False,
         allow_protocol_commands: bool | None = None,
+        derive_reply_from: bool | None = None,
     ) -> int:
         _validate_account_mutation_policy(allowed_mutations, drafts_mailbox)
         if expected_revision < 1:
@@ -1535,6 +1556,7 @@ class ManagedCatalog:
             update_sent_folder,
             validated_tags is not None,
             allowed_from_addresses is not None,
+            derive_reply_from is not None,
             update_allowed_mutations,
             update_drafts_mailbox,
         )):
@@ -1561,6 +1583,7 @@ class ManagedCatalog:
                     update_sent_folder=update_sent_folder,
                     tags=validated_tags,
                     allowed_from_addresses=allowed_from_addresses,
+                    derive_reply_from=derive_reply_from,
                 )
                 if update_allowed_mutations or update_drafts_mailbox:
                     row = connection.execute(
@@ -1605,6 +1628,7 @@ class ManagedCatalog:
         update_sent_folder: bool,
         tags: tuple[ImapKeywordTag, ...] | None,
         allowed_from_addresses: SenderEntries | None,
+        derive_reply_from: bool | None = None,
     ) -> None:
         account = connection.execute(
             """SELECT id, enabled, revision FROM managed_account
@@ -1658,6 +1682,9 @@ class ManagedCatalog:
         if allowed_from_addresses is not None:
             assignments.append("allowed_from_addresses_json = ?")
             values.append(SENDER_ENTRIES.dump_json(SENDER_ENTRIES.validate_python(allowed_from_addresses)).decode())
+        if derive_reply_from is not None:
+            assignments.append("derive_reply_from = ?")
+            values.append(int(derive_reply_from))
         if tags is not None:
             assignments.append("tags_json = ?")
             values.append(json.dumps([tag.model_dump(mode="json") for tag in tags]))
@@ -2086,6 +2113,7 @@ class ManagedCatalog:
             sent_folder_name=account["sent_folder_name"],
             tags=_parse_tags_json(account["tags_json"]),
             allowed_from_addresses=_parse_sender_entries(account["allowed_from_addresses_json"]),
+            derive_reply_from=bool(account["derive_reply_from"]),
             allowed_mutations=_parse_mutations_json(account["allowed_mutations_json"])
             if account["allowed_mutations_json"] is not None
             else None,
@@ -2147,6 +2175,7 @@ class ManagedCatalog:
                 allow_protocol_commands=current.allow_protocol_commands,
                 tags=current.tags,
                 allowed_from_addresses=current.allowed_from_addresses,
+                derive_reply_from=current.derive_reply_from,
             ),
             policy=current.policy,
             authority_revision=(current.account_id, current.account_revision, current.catalog_revision),
@@ -2209,6 +2238,7 @@ class ManagedCatalog:
                         sent_folder_name=account["sent_folder_name"],
                         tags=_parse_tags_json(account["tags_json"]),
                         allowed_from_addresses=_parse_sender_entries(account["allowed_from_addresses_json"]),
+                        derive_reply_from=bool(account["derive_reply_from"]),
                         allowed_mutations=list(_parse_mutations_json(account["allowed_mutations_json"]))
                         if account["allowed_mutations_json"] is not None
                         else None,

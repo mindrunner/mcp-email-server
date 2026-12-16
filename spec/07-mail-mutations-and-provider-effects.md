@@ -271,6 +271,8 @@ attempt an unsafe best effort.
 
 Compose accepts only a single bare `from_address`. Omission uses the primary identity. Resolve an explicit address by exact match, then primary address, then first matching whole-address glob. A missing display name inherits; an empty one omits it. Recheck the resolved identity before provider I/O, MAIL FROM, DATA and each APPEND, including Sent-copy APPEND after delivery.
 
+When the account enables `derive_reply_from` and has a nonempty `allowed_from_addresses`, a `save_draft` or `send_email` reply without `from_address` looks the single `in_reply_to` Message-ID up in the incoming store (INBOX first, then every other selectable mailbox) in one IMAP session, requires an exact Message-ID match, and treats a message whose sender the read allowlist blocks as not found. The first address from `To`, `Cc`, then the bottom-most `X-Original-To` that matches an `allowed_from_addresses` entry becomes the `from_address` and is resolved by the rules above. No match keeps the primary identity; a failed lookup fails the operation. `save_to_mailbox` and `forward_email` never derive. The lookup is a read: the effect reopens fresh authority and rechecks the derived identity.
+
 The configured sender identity remains structured across protocol boundaries.
 The resolved sender address is the RFC 5321 reverse-path used by `MAIL FROM`; the
 optional display name is formatted and quoted only in the RFC 5322 `From` header.

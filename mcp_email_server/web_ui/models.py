@@ -86,6 +86,7 @@ class CreateAccountRequest(CatalogTargetRequest):
     allowed_mutations: tuple[MutationClass, ...] | None = None
     drafts_mailbox: str | None = Field(default=None, max_length=65535)
     allow_protocol_commands: bool = False
+    derive_reply_from: bool = False
 
     @model_validator(mode="after")
     def validate_outgoing_credential(self) -> CreateAccountRequest:
@@ -112,6 +113,8 @@ class UpdateAccountRequest(CatalogTargetRequest):
     allowed_mutations: tuple[MutationClass, ...] | None = None
     drafts_mailbox: str | None = Field(default=None, max_length=65535)
     allow_protocol_commands: bool | None = None
+    # None (or an older UI build omitting the field) leaves the stored value unchanged.
+    derive_reply_from: bool | None = None
 
     def command(self, current_name: str, *, had_outgoing: bool) -> UpdateAccountCommand:
         return UpdateAccountCommand(
@@ -133,6 +136,7 @@ class UpdateAccountRequest(CatalogTargetRequest):
             allowed_mutations=self.allowed_mutations,
             drafts_mailbox=self.drafts_mailbox,
             allow_protocol_commands=self.allow_protocol_commands,
+            derive_reply_from=self.derive_reply_from,
         )
 
 

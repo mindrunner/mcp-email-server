@@ -511,23 +511,24 @@ platform-selected secret binding, and the operational projection. On Linux and
 Windows, any copy, snapshot, or backup of this database includes plaintext values
 from `managed_secret`; protect every copy with private access equivalent to the
 original and never treat the catalog as a non-secret database. Schema v3, v4,
-v5, v6, v7, and v8 catalogs migrate automatically to v9 on the first catalog access. The
+v5, v6, v7, v8, and v9 catalogs migrate automatically to v10 on the first catalog access. The
 transaction preserves accounts, policy, bindings, secrets, and revisions; it adds
-empty per-account sender identity lists. Sources before v8 receive default-disabled local PGP/MIME decryption. Sources before v7 also receive
+empty per-account sender identity lists. Sources before v10 receive reply sender derivation
+switched off. Sources before v8 receive default-disabled local PGP/MIME decryption. Sources before v7 also receive
 a nullable To-only address field in the metadata cache. Sources before v6
 receive default-disabled protocol access. Sources before v5 also receive all five global
 mutation grants, inheriting account overrides, and an unset draft mailbox. A v3
 source additionally receives empty account tag mappings and the disabled
-attachment-content policy. Exact schema and invariant checks finish before v9
+attachment-content policy. Exact schema and invariant checks finish before v10
 is recorded; failure leaves the original version intact. Other unsupported
 versions, corrupt storage, and insecure storage fail closed. Legacy TOML,
 environment, and keyring sources remain supported through explicit import. In
 legacy mode, an unavailable or unsafe operational database produces a bounded
 warning and the metadata query uses its bounded IMAP fallback instead.
 
-### Upgrading a managed catalog to v9
+### Upgrading a managed catalog to v10
 
-Managed v3/v4/v5/v6/v7/v8 catalogs migrate transactionally to v9. Existing accounts keep their primary sender only. In upgrades from before v7, the To-only cache field
+Managed v3/v4/v5/v6/v7/v8/v9 catalogs migrate transactionally to v10. Existing accounts keep their primary sender only, with reply sender derivation off. In upgrades from before v7, the To-only cache field
 starts as unknown and local To queries refetch missing headers. Legacy operational databases at v1 or v6 receive the same
 cache-field migration. Account grants and other configuration remain intact.
 Migration never reads credential values.
@@ -541,7 +542,7 @@ Migration never reads credential values.
 3. Upgrade UI, CLI, and MCP together to the same release, then restart each MCP
    client. Do not leave an older process sharing the newly migrated catalog.
 
-Versions that only understand v3/v4/v5/v6/v7/v8 cannot open v9. Downgrading only the package
+Versions that only understand v3/v4/v5/v6/v7/v8/v9 cannot open v10. Downgrading only the package
 is therefore insufficient: stop the new processes and restore the matching
 pre-upgrade catalog and bootstrap with the older application. This restores
 local configuration to the backup point, not provider-side email effects or
@@ -773,6 +774,24 @@ Matching is case-insensitive over the entire address. Exact entries win, then th
 then the first matching glob. Omitting `from_address` always selects the primary name and address.
 This per-account list is independent of the global inbound `allowed_senders` filter.
 
+### Reply sender derivation
+
+With `derive_reply_from` enabled on an account, `save_draft` and `send_email` replies that set
+`in_reply_to` but no `from_address` answer from the address the original was sent to. The server
+looks the replied-to Message-ID up in the account (INBOX first, then every other selectable
+mailbox) and takes the first address from `To`, then `Cc`, then the first-hop `X-Original-To`
+that matches an `allowed_from_addresses` entry. The primary address alone does not match; it
+is already the default. That address then follows the same rules as an explicit `from_address`,
+so the matched entry or the account supplies the display name. Without a matching message or
+address the reply keeps the primary identity. A failed lookup fails the call instead of
+silently sending from the primary address. `save_to_mailbox` and `forward_email` never derive.
+
+The switch is off by default. Enable it with **Account details → Reply from the address the
+original was sent to** in the local UI, `--derive-reply-from` on `account add` or
+`account update` (`--no-derive-reply-from` turns it off), `derive_reply_from = true` in a legacy
+`[[emails]]` table, or `MCP_EMAIL_SERVER_DERIVE_REPLY_FROM=true` for the environment account.
+Legacy import carries the setting over.
+
 ## Outgoing message headers
 
 Every outgoing MIME message carries a single top-level `MIME-Version: 1.0`
@@ -853,6 +872,7 @@ after changing legacy TOML.
 | -------------------------------------------- | ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MCP_EMAIL_SERVER_ACCOUNT_NAME`              | `default`                 | No       | Account identifier used by MCP tools.                                                                                                       |
 | `MCP_EMAIL_SERVER_ALLOWED_FROM_ADDRESSES`    | Empty                     | No       | Comma-separated sender addresses or patterns for the environment account; each inherits its display name.                                   |
+| `MCP_EMAIL_SERVER_DERIVE_REPLY_FROM`         | `false`                   | No       | Replies without `from_address` use the allowed address the replied-to message was sent to.                                                  |
 | `MCP_EMAIL_SERVER_FULL_NAME`                 | Email local part          | No       | Display name used in outgoing messages.                                                                                                     |
 | `MCP_EMAIL_SERVER_EMAIL_ADDRESS`             | None                      | Yes      | Account email address.                                                                                                                      |
 | `MCP_EMAIL_SERVER_USER_NAME`                 | Email address             | No       | Shared IMAP and SMTP username.                                                                                                              |

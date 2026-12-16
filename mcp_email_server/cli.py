@@ -383,6 +383,7 @@ def _legacy_import_plan_data(plan: LegacyImportPlan) -> dict[str, object]:
                 "allowed_mutations": list(source.allowed_mutations) if source.allowed_mutations is not None else None,
                 "drafts_mailbox": source.drafts_mailbox,
                 "allow_protocol_commands": source.allow_protocol_commands,
+                "derive_reply_from": source.derive_reply_from,
             },
             "incoming": {
                 **_endpoint_data(source.incoming),
@@ -722,6 +723,7 @@ def _echo_legacy_import_plan(plan: LegacyImportPlan) -> None:
             f"save_to_sent={str(source.save_to_sent).lower()} sent_folder={source.sent_folder_name or 'default'}"
         )
         typer.echo(f"  allow_protocol_commands={str(source.allow_protocol_commands).lower()}")
+        typer.echo(f"  derive_reply_from={str(source.derive_reply_from).lower()}")
         typer.echo(f"  allowed_from_addresses={SENDER_ENTRIES.dump_json(source.allowed_from_addresses).decode()}")
         typer.echo(f"  tags={json.dumps([_tag_data(tag) for tag in source.tags], separators=(',', ':'))}")
         incoming = source.incoming
@@ -860,6 +862,11 @@ def account_add(
         "--allow-protocol-commands/--no-allow-protocol-commands",
         help="Advanced raw protocol access, including mailbox deletion, expunge and arbitrary flags. Requires compatible policy.",
     ),
+    derive_reply_from: bool = typer.Option(
+        False,
+        "--derive-reply-from/--no-derive-reply-from",
+        help="Replies without from_address use the allowed From address the replied-to message was sent to.",
+    ),
     allowed_mutations: str | None = typer.Option(
         None, "--allowed-mutations", help="Comma-separated grants; empty read-only; inherit resets to global."
     ),
@@ -941,6 +948,7 @@ def account_add(
                 else parse_mutations(_split_csv(allowed_mutations)),
                 drafts_mailbox=drafts_mailbox or None,
                 allow_protocol_commands=allow_protocol_commands,
+                derive_reply_from=derive_reply_from,
             )
         )
     except (ManagementError, ValueError) as exc:
@@ -1083,6 +1091,7 @@ def account_show(name: str, json_output: JsonOutput = False) -> None:
                 "allowed_mutations": list(account.allowed_mutations) if account.allowed_mutations is not None else None,
                 "drafts_mailbox": account.drafts_mailbox,
                 "allow_protocol_commands": account.allow_protocol_commands,
+                "derive_reply_from": account.derive_reply_from,
                 "incoming": _endpoint_data(account.incoming),
                 "outgoing": _endpoint_data(account.outgoing) if account.outgoing is not None else None,
                 "incoming_binding": account.incoming_binding,
@@ -1099,6 +1108,7 @@ def account_show(name: str, json_output: JsonOutput = False) -> None:
     typer.echo(f"revision={account.revision}")
     typer.echo(f"save_to_sent={str(account.save_to_sent).lower()}")
     typer.echo(f"allow_protocol_commands={str(account.allow_protocol_commands).lower()}")
+    typer.echo(f"derive_reply_from={str(account.derive_reply_from).lower()}")
     typer.echo(f"sent_folder={account.sent_folder_name or 'default'}")
     typer.echo(f"allowed_from_addresses={SENDER_ENTRIES.dump_json(account.allowed_from_addresses).decode()}")
     typer.echo(f"tags={json.dumps([_tag_data(tag) for tag in account.tags], separators=(',', ':'))}")
@@ -1146,6 +1156,11 @@ def account_update(
         None,
         "--allow-protocol-commands/--no-allow-protocol-commands",
         help="Advanced raw protocol access, including mailbox deletion, expunge and arbitrary flags. Requires compatible policy.",
+    ),
+    derive_reply_from: bool | None = typer.Option(
+        None,
+        "--derive-reply-from/--no-derive-reply-from",
+        help="Replies without from_address use the allowed From address the replied-to message was sent to.",
     ),
     allowed_mutations: str | None = typer.Option(
         None, "--allowed-mutations", help="Comma-separated grants; empty read-only; inherit resets to global."
@@ -1197,6 +1212,7 @@ def account_update(
                 else parse_mutations(_split_csv(allowed_mutations)),
                 drafts_mailbox=drafts_mailbox or None,
                 allow_protocol_commands=allow_protocol_commands,
+                derive_reply_from=derive_reply_from,
                 update_allowed_mutations=allowed_mutations is not None,
                 update_drafts_mailbox=drafts_mailbox is not None,
                 update_sent_folder=sent_folder is not None or clear_sent_folder,

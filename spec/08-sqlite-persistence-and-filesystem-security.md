@@ -60,8 +60,8 @@ A new catalog is created at the current exact schema version. Opening:
 - leaves no partially advertised version on rollback or crash.
 
 No startup path silently drops/recreates authoritative tables. Projection-only
-rebuild is explicit and isolated. Schemas v3, v4, v5, v6, v7 and v8 are the declared migration
-sources for v9. Opening a source first validates its exact schema, then uses
+rebuild is explicit and isolated. Schemas v3, v4, v5, v6, v7, v8 and v9 are the declared migration
+sources for v10. Opening a source first validates its exact schema, then uses
 one bounded `BEGIN IMMEDIATE` transaction. A v3 source first receives the disabled
 attachment-content policy and empty account tag mappings from v4. Sources below
 v5 receive the fixed-five global mutation grants, nullable account overrides that
@@ -73,8 +73,8 @@ column. NULL preserves unknown To evidence in old rows; a stored empty JSON list
 means the To header was observed empty (spec 06). Legacy operational databases
 at v1 or v6 receive the same column and stay on legacy schema v7. Managed sources before v8
 receive `enable_pgp_decryption INTEGER NOT NULL DEFAULT 0 CHECK (... IN (0, 1))`
-in the catalog. All pre-v9 sources receive `managed_account.allowed_from_addresses_json TEXT NOT NULL DEFAULT '[]'`; each canonical JSON entry carries its address and nullable full name. The exact v9 schema and invariants are validated before recording
-version 9 as the final write. Failure or process
+in the catalog. All pre-v9 sources receive `managed_account.allowed_from_addresses_json TEXT NOT NULL DEFAULT '[]'`; each canonical JSON entry carries its address and nullable full name. All pre-v10 sources receive `managed_account.derive_reply_from INTEGER NOT NULL DEFAULT 0 CHECK (... IN (0, 1))`. The exact v10 schema and invariants are validated before recording
+version 10 as the final write. Failure or process
 interruption rolls back all additions and leaves the original source version
 advertised; account, policy, binding, secret, and projection rows retain their
 identifiers and revisions. Migration does not resolve or copy secret values.
@@ -82,7 +82,7 @@ Other schema versions remain unsupported without a general compatibility promise
 Legacy TOML, environment, and keyring import remains supported through the
 explicit spec 04 workflow.
 
-Older runtimes cannot read a migrated v9 catalog. Published upgrade guidance MUST
+Older runtimes cannot read a migrated v10 catalog. Published upgrade guidance MUST
 require stopping all catalog users, privately backing up the catalog before its
 first new-version open, and upgrading UI, CLI, and MCP together. A package-only
 downgrade is not a catalog rollback: recovery requires the matching pre-migration
@@ -292,7 +292,7 @@ remain separate operator procedures outside this delivery.
 
 ## Acceptance Criteria
 
-- **08-P1:** V3/v4/v5/v6/v7/v8 migration to v9 is transactional and idempotent, preserves prior rows
+- **08-P1:** V3/v4/v5/v6/v7/v8/v9 migration to v10 is transactional and idempotent, preserves prior rows
   and revisions, never accesses secrets, and retains unknown To evidence in old
   projection rows. Sources before v6 default protocol access to false.
   Injected migration failure restores the exact source schema and version.
@@ -311,7 +311,7 @@ remain separate operator procedures outside this delivery.
 5. Concurrent initialization/open, application-lock timeout, crash release, and
    SQLite busy timeout behavior is deterministic and bounded on POSIX and native
    Windows.
-6. Exact schemas v3/v4/v5/v6/v7/v8 migrate transactionally to v9 without losing authority or secret rows; rollback never advertises a partially migrated schema, and every other unsupported pre-release version is rejected without mutation.
+6. Exact schemas v3/v4/v5/v6/v7/v8/v9 migrate transactionally to v10 without losing authority or secret rows; rollback never advertises a partially migrated schema, and every other unsupported pre-release version is rejected without mutation.
 7. External network, system-keyring, and large filesystem work is absent from
    SQLite transaction scopes; Linux secret insertion and binding activation are
    atomic in one bounded transaction.

@@ -1379,7 +1379,7 @@
                             }
                         ],
                         "default": null,
-                        "description": "Optional single bare email address without display name (e.g. support@example.com) overriding From and SMTP MAIL FROM. Omit to use the primary email_address. When replying, prefer the matching original recipient from recipients if permitted by allowed_from_addresses (see list_available_accounts). The matched identity or account supplies the display name.",
+                        "description": "Optional single bare email address without display name (e.g. support@example.com) overriding From and SMTP MAIL FROM. Omit to use the primary email_address. When replying, prefer the matching original recipient from recipients if permitted by allowed_from_addresses (see list_available_accounts). The matched identity or account supplies the display name. If omitted on a reply (in_reply_to set) and the account enables derive_reply_from, the server uses the allowed address the replied-to message was sent to (To, Cc, then the first-hop X-Original-To); without a match the primary email_address is used.",
                         "title": "From Address"
                     }
                 },
@@ -1851,7 +1851,7 @@
                             }
                         ],
                         "default": null,
-                        "description": "Optional single bare email address without display name (e.g. support@example.com) overriding From and SMTP MAIL FROM. Omit to use the primary email_address. When replying, prefer the matching original recipient from recipients if permitted by allowed_from_addresses (see list_available_accounts). The matched identity or account supplies the display name.",
+                        "description": "Optional single bare email address without display name (e.g. support@example.com) overriding From and SMTP MAIL FROM. Omit to use the primary email_address. When replying, prefer the matching original recipient from recipients if permitted by allowed_from_addresses (see list_available_accounts). The matched identity or account supplies the display name. If omitted on a reply (in_reply_to set) and the account enables derive_reply_from, the server uses the allowed address the replied-to message was sent to (To, Cc, then the first-hop X-Original-To); without a match the primary email_address is used.",
                         "title": "From Address"
                     }
                 },

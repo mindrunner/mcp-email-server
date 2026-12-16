@@ -77,6 +77,13 @@ FromAddressInput = Annotated[
         description="Optional single bare email address without display name (e.g. support@example.com) overriding From and SMTP MAIL FROM. Omit to use the primary email_address. When replying, prefer the matching original recipient from recipients if permitted by allowed_from_addresses (see list_available_accounts). The matched identity or account supplies the display name.",
     ),
 ]
+ReplyFromAddressInput = Annotated[
+    str | None,
+    Field(
+        max_length=APPLICATION_LIMITS.address_bytes,
+        description="Optional single bare email address without display name (e.g. support@example.com) overriding From and SMTP MAIL FROM. Omit to use the primary email_address. When replying, prefer the matching original recipient from recipients if permitted by allowed_from_addresses (see list_available_accounts). The matched identity or account supplies the display name. If omitted on a reply (in_reply_to set) and the account enables derive_reply_from, the server uses the allowed address the replied-to message was sent to (To, Cc, then the first-hop X-Original-To); without a match the primary email_address is used.",
+    ),
+]
 AttachmentPathInput = Annotated[str, Field(max_length=APPLICATION_LIMITS.attachment_path_bytes)]
 FlagInput = Annotated[str, Field(max_length=APPLICATION_LIMITS.flag_bytes)]
 AccountDiscoveryResult = Annotated[
@@ -739,7 +746,7 @@ async def send_email(
             description="Email address to set as the Reply-To header. When set, email clients will reply to this address instead of the From address.",
         ),
     ] = None,
-    from_address: FromAddressInput = None,
+    from_address: ReplyFromAddressInput = None,
 ) -> str:
     try:
         outcome = await send_email_command(
@@ -1035,7 +1042,7 @@ async def save_draft(
             description="Space-separated Message-IDs for the thread chain. Simple IDs may be bare or bracketed; bare IDs gain RFC angle brackets during composition.",
         ),
     ] = None,
-    from_address: FromAddressInput = None,
+    from_address: ReplyFromAddressInput = None,
 ) -> str:
     try:
         outcome = await get_application_runtime().mutations.save_draft.execute(

@@ -67,7 +67,12 @@ from mcp_email_server.application.mutations import (
     normalize_thread_message_ids,
     validate_mailbox_name,
 )
-from mcp_email_server.application.senders import SenderPolicyDeniedError
+from mcp_email_server.application.senders import (
+    AllowedFromAddress,
+    SenderPolicyDeniedError,
+    matches_allowed_from_address,
+    validate_from_address,
+)
 from mcp_email_server.config import (
     EmailServer,
     EmailSettings,
@@ -3362,6 +3367,108 @@ class EmailClient:
             "size": len(content),
             "saved_path": str(save_file.resolve()),
         }
+
+    async def find_reply_identity(
+        self,
+        in_reply_to: str,
+        allowed_from_addresses: tuple[AllowedFromAddress, ...],
+        allowed_senders: list[str] | None = None,
+    ) -> str | None:
+        """Return the allowed address a replied-to message was sent to.
+
+        Looks the single Message-ID in ``in_reply_to`` up in INBOX first, then in
+        every other selectable mailbox, all in one IMAP session. Candidates are
+        To, Cc, then the original envelope recipient: the bottom-most
+        X-Original-To. Later hops (forwarding aliases) and Delivered-To (the
+        final mailbox) never count, so a forwarded message cannot pick an
+        internal relay address. Only addresses matching allowed_from_addresses
+        count. A message whose sender the read allowlist blocks counts as not
+        found. Returns the bare address, or None when nothing matches; the
+        caller then keeps the account From. A bare Message-ID is bracketed
+        first, as threading headers are.
+        """
+        message_ids = normalize_thread_message_ids(in_reply_to).split()
+        if len(message_ids) != 1 or not allowed_from_addresses:
+            return None
+        message_id = message_ids[0]
+        imap = await self._connect_imap()
+        try:
+            await _imap_login(imap, self.email_server.user_name, self.email_server.password.get_secret_value())
+            await _send_imap_id(imap)
+            response = await imap.list('""', '"*"')  # pyright: ignore[reportArgumentType]
+            _raise_for_imap_error(response, "LIST mailboxes")
+            names = [
+                mailbox.name
+                for mailbox in _parse_list_responses(response[1])
+                if not any(flag.casefold() == r"\noselect" for flag in mailbox.flags)
+            ]
+            ordered = sorted(names, key=lambda name: name.upper() != "INBOX")
+            for mailbox in ordered:
+                select_response = await imap.select(_quote_mailbox(mailbox))
+                if _imap_status(select_response) != "OK":
+                    continue
+                search_response = await _uid_search(
+                    imap,
+                    [
+                        "HEADER",
+                        "Message-ID",
+                        EmailClient._sanitize_imap_value(message_id, non_ascii=self._non_ascii_search_encoding()),
+                    ],
+                )
+                _raise_for_imap_command_failure(search_response, f"SEARCH mailbox {mailbox}")
+                for uid in _normalize_search_uids(search_response[1]):
+                    identity = await self._reply_identity_for_uid(
+                        imap, uid, message_id, allowed_from_addresses, allowed_senders
+                    )
+                    if identity is not None:
+                        return identity
+            return None
+        finally:
+            await _best_effort_imap_logout(imap)
+
+    async def _reply_identity_for_uid(
+        self,
+        imap: aioimaplib.IMAP4_SSL | aioimaplib.IMAP4,
+        uid: str,
+        message_id: str,
+        allowed_from_addresses: tuple[AllowedFromAddress, ...],
+        allowed_senders: list[str] | None,
+    ) -> str | None:
+        fetch_response = await imap.uid(
+            "fetch",
+            uid,
+            f"BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM TO CC X-ORIGINAL-TO)]<0.{MAX_METADATA_HEADER_BYTES + 1}>",
+        )
+        _raise_for_imap_command_failure(fetch_response, "FETCH reply identity headers")
+        raw_headers = next((bytes(item) for item in fetch_response[1] if isinstance(item, bytearray)), None)
+        if raw_headers is None or len(raw_headers) > MAX_METADATA_HEADER_BYTES:
+            return None
+        headers = BytesParser(policy=default).parsebytes(raw_headers)
+        # HEADER SEARCH is a substring match; require the exact Message-ID.
+        if str(headers.get("Message-ID", "")).strip() != message_id:
+            return None
+        if allowed_senders and not sender_allowed(str(headers.get("From", "")), allowed_senders):
+            return None
+        return self._reply_identity(headers, allowed_from_addresses)
+
+    @staticmethod
+    def _reply_identity(headers: Message, allowed_from_addresses: tuple[AllowedFromAddress, ...]) -> str | None:
+        # Trace headers are prepended per hop: the last one is the first hop.
+        original_recipients = [str(value) for value in headers.get_all("X-Original-To", [])][-1:]
+        candidates = [
+            *(str(value) for value in headers.get_all("To", [])),
+            *(str(value) for value in headers.get_all("Cc", [])),
+            *original_recipients,
+        ]
+        for _name, address in email.utils.getaddresses(candidates):
+            if not address or not matches_allowed_from_address(address, allowed_from_addresses):
+                continue
+            try:
+                # The derived address is used like an explicit from_address, which must be bare.
+                return validate_from_address(address)
+            except ValueError:
+                continue
+        return None
 
     async def fetch_forward_source(
         self,

@@ -39,6 +39,7 @@ const blankAccount = (): AccountInput => ({
   outgoing: null,
   tags: [],
   allowed_from_addresses: [],
+  derive_reply_from: false,
 })
 
 const editableAccount = (current: AccountDetails): AccountInput => ({
@@ -53,6 +54,7 @@ const editableAccount = (current: AccountDetails): AccountInput => ({
   incoming: current.incoming,
   outgoing: current.outgoing,
   allowed_from_addresses: current.allowed_from_addresses ?? [],
+  derive_reply_from: current.derive_reply_from ?? false,
   tags: current.tags.map((tag) => ({ ...tag })),
 })
 
@@ -337,6 +339,10 @@ export function AccountEditor({
             <div className="field"><label htmlFor="full-name">Name shown on sent mail</label><input id="full-name" value={input.full_name} onChange={(event) => { setTouches((old) => ({ ...old, full_name: true })); update('full_name', event.target.value) }} required maxLength={200} autoComplete="name" /></div>
           </div>
           <SenderEditor entries={input.allowed_from_addresses} onChange={(entries) => update('allowed_from_addresses', entries)} />
+          <div className="details-body">
+            <label className="field-checkbox"><input type="checkbox" checked={input.derive_reply_from ?? false} onChange={(event) => update('derive_reply_from', event.target.checked)} aria-describedby="derive-reply-from-impact" /> Reply from the address the original was sent to</label>
+            <p id="derive-reply-from-impact" className="hint">Replies without an explicit sender use the allowed sender address the replied-to message was sent to. Without a match the primary address is used.</p>
+          </div>
         </details>
         <details className="setup-details" open={permissionsOpen} onToggle={(event) => setPermissionsOpen(event.currentTarget.open)}>
           <summary>Permissions &amp; tags</summary>

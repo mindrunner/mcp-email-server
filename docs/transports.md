@@ -53,6 +53,8 @@ Use repeatable `--allowed-from-address` options on `account add` or `account upd
 sender aliases. Each value is a `pattern` or `Display Name <pattern>`. On update, the values
 replace the list; `--clear-allowed-from-addresses` restores primary-only sending. See
 [sender addresses](configuration.md#sender-addresses) for examples and matching rules.
+`--derive-reply-from/--no-derive-reply-from` switches
+[reply sender derivation](configuration.md#reply-sender-derivation).
 
 Both account commands also accept `--drafts-mailbox 'Exact mailbox name'`.
 Omission on add uses special-use Drafts discovery; omission on update preserves

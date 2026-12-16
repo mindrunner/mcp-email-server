@@ -557,3 +557,18 @@ test('removes sender identities and inherits the name when left blank', async ()
     allowed_from_addresses: [{ address: '*@example.test', full_name: null }],
   }), { incoming: 'synthetic-secret', outgoing: null }, 1, target))
 })
+
+test('turns on reply sender derivation for a new account', async () => {
+  const user = userEvent.setup()
+  const api = createMockApi()
+  render(<AccountsPanel api={api} target={target} />)
+  await user.click(await screen.findByRole('button', { name: 'Add account' }))
+  await user.type(screen.getByLabelText('Email address'), 'owner@example.test')
+  await user.type(screen.getByLabelText('Password or app password'), 'synthetic-secret')
+  await user.click(screen.getByText('Account details', { exact: true }))
+  await user.click(screen.getByRole('checkbox', { name: 'Reply from the address the original was sent to' }))
+  await user.click(screen.getByRole('button', { name: 'Add account' }))
+  await waitFor(() => expect(api.createAccount).toHaveBeenCalledWith(expect.objectContaining({
+    derive_reply_from: true,
+  }), { incoming: 'synthetic-secret', outgoing: null }, 1, target))
+})

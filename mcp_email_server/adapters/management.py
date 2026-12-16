@@ -271,6 +271,7 @@ class LocalManagementBackend:
             allow_protocol_commands=account.allow_protocol_commands,
             tags=account.tags,
             allowed_from_addresses=account.allowed_from_addresses,
+            derive_reply_from=account.derive_reply_from,
         )
         cls._validate_legacy_account_snapshot(snapshot)
         return snapshot
@@ -381,6 +382,7 @@ class LocalManagementBackend:
                 sent_folder_name=os.getenv("MCP_EMAIL_SERVER_SENT_FOLDER_NAME"),
                 drafts_mailbox=os.getenv("MCP_EMAIL_SERVER_DRAFTS_MAILBOX"),
                 allow_protocol_commands=cls._bool_environment("MCP_EMAIL_SERVER_ALLOW_PROTOCOL_COMMANDS", False),
+                derive_reply_from=cls._bool_environment("MCP_EMAIL_SERVER_DERIVE_REPLY_FROM", False),
                 allowed_mutations=(
                     list(
                         parse_mutations([

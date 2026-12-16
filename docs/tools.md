@@ -525,6 +525,10 @@ recipient if permitted. Omit the argument to use the account’s primary identit
 selects the display name and uses the same address for `From`, SMTP `MAIL FROM`, and the
 Message-ID domain. Provider-side send-as permissions still apply.
 
+On accounts with `derive_reply_from` enabled, a `save_draft` or `send_email` reply
+(`in_reply_to` set) without `from_address` uses the allowed address the replied-to message was
+sent to. See [reply sender derivation](configuration.md#reply-sender-derivation).
+
 ### `send_email`
 
 Sends a message through the selected account's SMTP server. It supports:
