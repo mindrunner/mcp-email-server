@@ -275,6 +275,8 @@ When the account enables `derive_reply_from` and has a nonempty `allowed_from_ad
 
 An account `draft_identity_key`, when set, is written verbatim as `X-Identity-Key` on drafts that `save_draft` appends. `save_to_mailbox`, SMTP message data and Sent copies never carry it.
 
+A plain-text `save_draft` or `send_email` reply quotes its original, found by the same lookup, which then also fetches the body of the match (the first copy, INBOX first). The lookup runs for every such reply, whether or not the account derives its `From`; an HTML reply looks the original up only to derive. The quote is an attribution line from a process-wide template (`MCP_EMAIL_SERVER_REPLY_ATTRIBUTION`; the date in the process's local time zone, its date part dropped when the `Date` header is missing or out of range) followed by the original as `> ` lines, an HTML-only body converted to text first. It is appended below the caller's body and cut at a line boundary so the whole body stays within the body limit; the caller's text is never shortened. No match leaves the body unchanged; the process-wide `MCP_EMAIL_SERVER_REQUIRE_QUOTED_REPLIES` switch turns every reply that does not quote into a rejection before the effect. A sender policy change between the lookup and the fresh authority before the effect fails the operation.
+
 The configured sender identity remains structured across protocol boundaries.
 The resolved sender address is the RFC 5321 reverse-path used by `MAIL FROM`; the
 optional display name is formatted and quoted only in the RFC 5322 `From` header.

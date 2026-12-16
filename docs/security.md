@@ -854,5 +854,12 @@ separate, broader opt-in permission.
 
 Reply sender derivation (`derive_reply_from`, off by default) only selects among the configured
 `allowed_from_addresses`; a replied-to message cannot introduce a new identity. The lookup reads
-headers of the message named by `in_reply_to`, honours the inbound `allowed_senders` filter
-(a blocked message counts as not found), and ignores later forwarding hops and `Delivered-To`.
+the message named by `in_reply_to` with `BODY.PEEK`, honours the inbound `allowed_senders` filter
+(a blocked message counts as not found, and its body is never fetched), and ignores later
+forwarding hops and `Delivered-To`. A lookup failure fails the call rather than falling back.
+
+Quoted replies use the same lookup for every plain-text `save_draft` or `send_email` reply, with or
+without `derive_reply_from`. A reply quotes a message this account can already read, into a draft
+or a message the caller asked to save or send. If `allowed_senders` changes after the lookup, the
+fresh authority check before APPEND or SMTP fails the call with a retry error instead of using the
+quote.

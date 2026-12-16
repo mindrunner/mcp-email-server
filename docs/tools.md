@@ -537,6 +537,8 @@ Sends a message through the selected account's SMTP server. It supports:
 - Plain-text or HTML bodies.
 - Attachments from file paths available to the server process. Relative paths use the process working directory; absolute paths are recommended.
 - `Reply-To`, `In-Reply-To`, and `References` headers.
+- The original quoted below the text of a plain-text reply. See
+  [Quoted replies](#quoted-replies).
 
 The tool is always present in the stable MCP catalog. The selected
 `account_name` must itself be enabled and send-capable; an IMAP-only account is
@@ -606,6 +608,8 @@ Pass the account and compose fields (recipients, subject, body, optional CC/BCC,
 attachments and threading headers). An explicit empty recipient list is allowed;
 every supplied recipient must match the recipient allowlist. With the account's
 `draft_identity_key` set, the draft carries `X-Identity-Key` for Thunderbird.
+A plain-text reply gets the original quoted below `body`; see
+[Quoted replies](#quoted-replies).
 
 This tool has no mailbox or flags parameter. It uses the account's optional
 `drafts_mailbox`, or the unique mailbox advertising special-use `\Drafts`,
@@ -1042,6 +1046,33 @@ To preserve conversation threading:
 
 Simple Message-IDs may be bare or already enclosed in angle brackets; the compose
 path emits the required bracketed RFC form for both headers.
+
+### Quoted replies
+
+When `save_draft` or `send_email` gets `in_reply_to` and `html` is false, the
+server looks that Message-ID up in the account (INBOX first, then the other
+selectable mailboxes, read-only) and appends the original below `body`. Do not
+quote it yourself. The same lookup serves
+[reply sender derivation](configuration.md#reply-sender-derivation).
+
+```text
+Thanks, Tuesday works.
+
+On 2026-10-25 09:21, Jane Doe wrote:
+> Can we meet on Tuesday?
+```
+
+The attribution line is configurable (see
+[Quoted replies](configuration.md#quoted-replies)). Lines that are already
+quoted become `>>`. An HTML-only original is converted to text; the cells of a
+table row are joined with `|`. A quote that would exceed the 1 MiB body limit is
+cut after the last whole line that fits and ends with `> [...]`; the caller's
+text is never shortened. Subject, `in_reply_to` and `references` stay as given.
+
+A reply whose original is not found, or whose sender `allowed_senders` blocks,
+is saved or sent without a quote, unless the server sets
+`MCP_EMAIL_SERVER_REQUIRE_QUOTED_REPLIES`: then it is rejected before any
+APPEND or SMTP. A lookup that fails or times out fails the call.
 
 `send_email` and `forward_email` name the delivered message's own `Message-Id` in
 their response, so a follow-up in the same thread can be built from it without

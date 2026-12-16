@@ -727,7 +727,7 @@ async def send_email(
         Field(
             default=None,
             max_length=APPLICATION_LIMITS.header_bytes,
-            description="Message-ID of the email being replied to. Simple IDs may be bare or bracketed; bare IDs gain RFC angle brackets during composition.",
+            description="Message-ID of the email being replied to. Simple IDs may be bare or bracketed; bare IDs gain RFC angle brackets during composition. The server looks the message up in this account and, for a plain-text reply, appends an attribution line and the original quoted with '> ' below body; do not quote it yourself.",
         ),
     ] = None,
     references: Annotated[
@@ -1031,7 +1031,7 @@ async def save_draft(
         Field(
             default=None,
             max_length=APPLICATION_LIMITS.header_bytes,
-            description="Message-ID of the email being replied to. Simple IDs may be bare or bracketed; bare IDs gain RFC angle brackets during composition.",
+            description="Message-ID of the email being replied to. Simple IDs may be bare or bracketed; bare IDs gain RFC angle brackets during composition. The server looks the message up in this account and, for a plain-text reply, appends an attribution line and the original quoted with '> ' below body; do not quote it yourself.",
         ),
     ] = None,
     references: Annotated[
