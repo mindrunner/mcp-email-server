@@ -40,6 +40,7 @@ const blankAccount = (): AccountInput => ({
   tags: [],
   allowed_from_addresses: [],
   derive_reply_from: false,
+  draft_identity_key: null,
 })
 
 const editableAccount = (current: AccountDetails): AccountInput => ({
@@ -55,6 +56,7 @@ const editableAccount = (current: AccountDetails): AccountInput => ({
   outgoing: current.outgoing,
   allowed_from_addresses: current.allowed_from_addresses ?? [],
   derive_reply_from: current.derive_reply_from ?? false,
+  draft_identity_key: current.draft_identity_key ?? null,
   tags: current.tags.map((tag) => ({ ...tag })),
 })
 
@@ -342,6 +344,7 @@ export function AccountEditor({
           <div className="details-body">
             <label className="field-checkbox"><input type="checkbox" checked={input.derive_reply_from ?? false} onChange={(event) => update('derive_reply_from', event.target.checked)} aria-describedby="derive-reply-from-impact" /> Reply from the address the original was sent to</label>
             <p id="derive-reply-from-impact" className="hint">Replies without an explicit sender use the allowed sender address the replied-to message was sent to. Without a match the primary address is used.</p>
+            <div className="field"><label htmlFor="draft-identity-key">Thunderbird identity key (optional)</label><input id="draft-identity-key" value={input.draft_identity_key ?? ''} onChange={(event) => update('draft_identity_key', event.target.value || null)} maxLength={64} pattern="[A-Za-z0-9_.\-]+" spellCheck={false} autoCapitalize="none" autoComplete="off" /><small>Written as X-Identity-Key on drafts saved with save_draft, for example id4. Thunderbird then keeps a sender that differs from the identity address instead of replacing it.</small></div>
           </div>
         </details>
         <details className="setup-details" open={permissionsOpen} onToggle={(event) => setPermissionsOpen(event.currentTarget.open)}>

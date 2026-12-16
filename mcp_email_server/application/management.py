@@ -124,6 +124,7 @@ class AccountDetails:
     tags: tuple[ImapKeywordTag, ...] = ()
     allowed_from_addresses: SenderEntries = ()
     derive_reply_from: bool = False
+    draft_identity_key: str | None = None
     allowed_mutations: tuple[MutationClass, ...] | None = None
     drafts_mailbox: str | None = None
     allow_protocol_commands: bool = False
@@ -278,6 +279,7 @@ class CreateAccountCommand:
     tags: tuple[ImapKeywordTag, ...] = ()
     allowed_from_addresses: SenderEntries = ()
     derive_reply_from: bool = False
+    draft_identity_key: str | None = None
     allowed_mutations: tuple[MutationClass, ...] | None = None
     drafts_mailbox: str | None = None
     allow_protocol_commands: bool = False
@@ -338,6 +340,8 @@ class UpdateAccountCommand:
     tags: tuple[ImapKeywordTag, ...] | None = None
     allowed_from_addresses: SenderEntries | None = None
     derive_reply_from: bool | None = None
+    draft_identity_key: str | None = None
+    update_draft_identity_key: bool = False
     allowed_mutations: tuple[MutationClass, ...] | None = None
     update_allowed_mutations: bool = False
     drafts_mailbox: str | None = None
@@ -359,6 +363,7 @@ class LegacyAccountSnapshot:
     tags: tuple[ImapKeywordTag, ...] = ()
     allowed_from_addresses: SenderEntries = ()
     derive_reply_from: bool = False
+    draft_identity_key: str | None = None
     allowed_mutations: tuple[MutationClass, ...] | None = None
     drafts_mailbox: str | None = None
     allow_protocol_commands: bool = False
@@ -496,6 +501,7 @@ class ManagedCatalogPort(Protocol):
         tags: tuple[ImapKeywordTag, ...] = (),
         allowed_from_addresses: SenderEntries = (),
         derive_reply_from: bool = False,
+        draft_identity_key: str | None = None,
         allowed_mutations: tuple[MutationClass, ...] | None = None,
         drafts_mailbox: str | None = None,
         allow_protocol_commands: bool = False,
@@ -534,6 +540,8 @@ class ManagedCatalogPort(Protocol):
         tags: tuple[ImapKeywordTag, ...] | None = None,
         allowed_from_addresses: SenderEntries | None = None,
         derive_reply_from: bool | None = None,
+        draft_identity_key: str | None = None,
+        update_draft_identity_key: bool = False,
         allowed_mutations: tuple[MutationClass, ...] | None = None,
         update_allowed_mutations: bool = False,
         drafts_mailbox: str | None = None,
@@ -928,6 +936,7 @@ class ManagedAccountService(_ConfiguredCatalogService):
             tags=command.tags,
             allowed_from_addresses=command.allowed_from_addresses,
             derive_reply_from=command.derive_reply_from,
+            draft_identity_key=command.draft_identity_key,
             allowed_mutations=command.allowed_mutations,
             drafts_mailbox=command.drafts_mailbox,
             allow_protocol_commands=command.allow_protocol_commands,
@@ -994,6 +1003,8 @@ class ManagedAccountService(_ConfiguredCatalogService):
             tags=command.tags,
             allowed_from_addresses=command.allowed_from_addresses,
             derive_reply_from=command.derive_reply_from,
+            draft_identity_key=command.draft_identity_key,
+            update_draft_identity_key=command.update_draft_identity_key,
             allowed_mutations=command.allowed_mutations,
             drafts_mailbox=command.drafts_mailbox,
             allow_protocol_commands=command.allow_protocol_commands,
@@ -1090,6 +1101,7 @@ class LegacyImportService(_ConfiguredCatalogService):
             and source.tags == destination.tags
             and source.allowed_from_addresses == destination.allowed_from_addresses
             and source.derive_reply_from == destination.derive_reply_from
+            and source.draft_identity_key == destination.draft_identity_key
         )
 
     def _build_plan(
@@ -1403,6 +1415,7 @@ class LegacyImportService(_ConfiguredCatalogService):
                         tags=account.tags,
                         allowed_from_addresses=account.allowed_from_addresses,
                         derive_reply_from=account.derive_reply_from,
+                        draft_identity_key=account.draft_identity_key,
                     )
                 )
                 for role, mutation in (("incoming", result.incoming), ("outgoing", result.outgoing)):

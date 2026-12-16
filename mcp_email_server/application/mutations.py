@@ -73,6 +73,8 @@ class MutationAccountSnapshot:
     # Lets save_draft and send_email replies without from_address take an allowed
     # address from the replied-to message. Off means replies use the account From.
     derive_reply_from: bool = field(default=False, kw_only=True)
+    # Thunderbird identity key written as X-Identity-Key on save_draft drafts only.
+    draft_identity_key: str | None = field(default=None, kw_only=True)
 
     tag_registry: ImapKeywordRegistry = field(default_factory=ImapKeywordRegistry)
     allowed_mutations: tuple[MutationClass, ...] = DEFAULT_ALLOWED_MUTATIONS
@@ -576,6 +578,15 @@ def _validate_account_name(account_name: str) -> None:
         field_name="account_name",
         maximum_bytes=APPLICATION_LIMITS.account_name_bytes,
     )
+
+
+_DRAFT_IDENTITY_KEY_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-")
+
+
+def validate_draft_identity_key(key: str) -> None:
+    """A client identity key is a short token; it becomes a header value verbatim."""
+    if not isinstance(key, str) or not 1 <= len(key) <= 64 or not set(key) <= _DRAFT_IDENTITY_KEY_CHARS:
+        raise ValueError("draft_identity_key must be 1 to 64 letters, digits, '_', '.' or '-'")
 
 
 def validate_mailbox_name(mailbox: str) -> None:

@@ -51,7 +51,7 @@ from mcp_email_server.windows_security import (
     windows_security_supported,
 )
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 SQLITE_BUSY_TIMEOUT_MS = 5_000
 WAL_RETRY_BUSY_TIMEOUT_MS = 100
 MANAGED_KEYRING_SERVICE = "mcp-email-server-managed"
@@ -59,7 +59,9 @@ MAX_CREDENTIAL_CLEANUP_ROWS = APPLICATION_LIMITS.credential_cleanup_rows
 
 
 def _validate_account_mutation_policy(
-    allowed_mutations: tuple[MutationClass, ...] | None, drafts_mailbox: str | None
+    allowed_mutations: tuple[MutationClass, ...] | None,
+    drafts_mailbox: str | None,
+    draft_identity_key: str | None = None,
 ) -> None:
     if allowed_mutations is not None:
         validate_mutations(allowed_mutations)
@@ -67,6 +69,10 @@ def _validate_account_mutation_policy(
         from mcp_email_server.application.mutations import validate_mailbox_name
 
         validate_mailbox_name(drafts_mailbox)
+    if draft_identity_key is not None:
+        from mcp_email_server.application.mutations import validate_draft_identity_key
+
+        validate_draft_identity_key(draft_identity_key)
 
 
 def _parse_mutations_json(raw: str) -> tuple[MutationClass, ...]:
@@ -127,6 +133,7 @@ class _ManagedAuthoritySnapshot:
     tags: tuple[ImapKeywordTag, ...]
     allowed_from_addresses: SenderEntries
     derive_reply_from: bool
+    draft_identity_key: str | None
     allowed_mutations: tuple[MutationClass, ...] | None
     drafts_mailbox: str | None
     allow_protocol_commands: bool
@@ -722,7 +729,11 @@ ALTER TABLE managed_account
     ADD COLUMN derive_reply_from INTEGER NOT NULL DEFAULT 0
         CHECK (derive_reply_from IN (0, 1));
 """
-_SCHEMA = _SCHEMA_V9 + _SCHEMA_V10_ADDITIONS
+_SCHEMA_V10 = _SCHEMA_V9 + _SCHEMA_V10_ADDITIONS
+_SCHEMA_V11_ADDITIONS = """
+ALTER TABLE managed_account ADD COLUMN draft_identity_key TEXT;
+"""
+_SCHEMA = _SCHEMA_V10 + _SCHEMA_V11_ADDITIONS
 _MIGRATION_SCHEMAS = {
     3: _SCHEMA_V3,
     4: _SCHEMA_V4,
@@ -731,6 +742,7 @@ _MIGRATION_SCHEMAS = {
     7: _SCHEMA_V7,
     8: _SCHEMA_V8,
     9: _SCHEMA_V9,
+    10: _SCHEMA_V10,
 }
 _OPERATIONAL_SCHEMA = _OPERATIONAL_SCHEMA_V6 + _SCHEMA_V7_ADDITIONS
 _OPERATIONAL_DATABASE_SCHEMA_V6 = (
@@ -932,7 +944,9 @@ class ManagedCatalog:
                 _execute_schema(connection, _SCHEMA_V8_ADDITIONS)
             if version < 9:
                 _execute_schema(connection, _SCHEMA_V9_ADDITIONS)
-            _execute_schema(connection, _SCHEMA_V10_ADDITIONS)
+            if version < 10:
+                _execute_schema(connection, _SCHEMA_V10_ADDITIONS)
+            _execute_schema(connection, _SCHEMA_V11_ADDITIONS)
             _validate_managed_schema(connection, _SCHEMA)
             _validate_managed_invariants(connection)
             updated = connection.execute(
@@ -1105,8 +1119,9 @@ class ManagedCatalog:
         allow_protocol_commands: bool = False,
         expected_revision: int | None = None,
         derive_reply_from: bool = False,
+        draft_identity_key: str | None = None,
     ) -> str:
-        _validate_account_mutation_policy(allowed_mutations, drafts_mailbox)
+        _validate_account_mutation_policy(allowed_mutations, drafts_mailbox, draft_identity_key)
         if not name.strip() or not full_name.strip() or not email_address.strip():
             raise ManagedCatalogError("Account name, full name, and email address are required")
         account_id = uuid.uuid4().hex
@@ -1161,12 +1176,13 @@ class ManagedCatalog:
                 )
                 connection.execute(
                     "UPDATE managed_account SET allowed_mutations_json = ?, drafts_mailbox = ?, "
-                    "allow_protocol_commands = ?, derive_reply_from = ? WHERE id = ?",
+                    "allow_protocol_commands = ?, derive_reply_from = ?, draft_identity_key = ? WHERE id = ?",
                     (
                         json.dumps(allowed_mutations) if allowed_mutations is not None else None,
                         drafts_mailbox,
                         int(allow_protocol_commands),
                         int(derive_reply_from),
+                        draft_identity_key,
                         account_id,
                     ),
                 )
@@ -1477,6 +1493,7 @@ class ManagedCatalog:
             tags=_parse_tags_json(account["tags_json"]),
             allowed_from_addresses=_parse_sender_entries(account["allowed_from_addresses_json"]),
             derive_reply_from=bool(account["derive_reply_from"]),
+            draft_identity_key=account["draft_identity_key"],
             allowed_mutations=_parse_mutations_json(account["allowed_mutations_json"])
             if account["allowed_mutations_json"] is not None
             else None,
@@ -1531,8 +1548,10 @@ class ManagedCatalog:
         update_drafts_mailbox: bool = False,
         allow_protocol_commands: bool | None = None,
         derive_reply_from: bool | None = None,
+        draft_identity_key: str | None = None,
+        update_draft_identity_key: bool = False,
     ) -> int:
-        _validate_account_mutation_policy(allowed_mutations, drafts_mailbox)
+        _validate_account_mutation_policy(allowed_mutations, drafts_mailbox, draft_identity_key)
         if expected_revision < 1:
             raise ManagedCatalogError("Expected account revision must be positive")
         if new_name is not None and not new_name.strip():
@@ -1557,6 +1576,7 @@ class ManagedCatalog:
             validated_tags is not None,
             allowed_from_addresses is not None,
             derive_reply_from is not None,
+            update_draft_identity_key,
             update_allowed_mutations,
             update_drafts_mailbox,
         )):
@@ -1584,6 +1604,8 @@ class ManagedCatalog:
                     tags=validated_tags,
                     allowed_from_addresses=allowed_from_addresses,
                     derive_reply_from=derive_reply_from,
+                    draft_identity_key=draft_identity_key,
+                    update_draft_identity_key=update_draft_identity_key,
                 )
                 if update_allowed_mutations or update_drafts_mailbox:
                     row = connection.execute(
@@ -1629,6 +1651,8 @@ class ManagedCatalog:
         tags: tuple[ImapKeywordTag, ...] | None,
         allowed_from_addresses: SenderEntries | None,
         derive_reply_from: bool | None = None,
+        draft_identity_key: str | None = None,
+        update_draft_identity_key: bool = False,
     ) -> None:
         account = connection.execute(
             """SELECT id, enabled, revision FROM managed_account
@@ -1685,6 +1709,9 @@ class ManagedCatalog:
         if derive_reply_from is not None:
             assignments.append("derive_reply_from = ?")
             values.append(int(derive_reply_from))
+        if update_draft_identity_key:
+            assignments.append("draft_identity_key = ?")
+            values.append(draft_identity_key)
         if tags is not None:
             assignments.append("tags_json = ?")
             values.append(json.dumps([tag.model_dump(mode="json") for tag in tags]))
@@ -2114,6 +2141,7 @@ class ManagedCatalog:
             tags=_parse_tags_json(account["tags_json"]),
             allowed_from_addresses=_parse_sender_entries(account["allowed_from_addresses_json"]),
             derive_reply_from=bool(account["derive_reply_from"]),
+            draft_identity_key=account["draft_identity_key"],
             allowed_mutations=_parse_mutations_json(account["allowed_mutations_json"])
             if account["allowed_mutations_json"] is not None
             else None,
@@ -2176,6 +2204,7 @@ class ManagedCatalog:
                 tags=current.tags,
                 allowed_from_addresses=current.allowed_from_addresses,
                 derive_reply_from=current.derive_reply_from,
+                draft_identity_key=current.draft_identity_key,
             ),
             policy=current.policy,
             authority_revision=(current.account_id, current.account_revision, current.catalog_revision),
@@ -2239,6 +2268,7 @@ class ManagedCatalog:
                         tags=_parse_tags_json(account["tags_json"]),
                         allowed_from_addresses=_parse_sender_entries(account["allowed_from_addresses_json"]),
                         derive_reply_from=bool(account["derive_reply_from"]),
+                        draft_identity_key=account["draft_identity_key"],
                         allowed_mutations=list(_parse_mutations_json(account["allowed_mutations_json"]))
                         if account["allowed_mutations_json"] is not None
                         else None,

@@ -64,6 +64,7 @@ export interface SenderIdentity {
 export interface AccountSummary {
   allowed_from_addresses?: SenderIdentity[]
   derive_reply_from?: boolean
+  draft_identity_key?: string | null
   allowed_mutations?: MutationClass[] | null
   drafts_mailbox?: string | null
   allow_protocol_commands?: boolean
@@ -88,6 +89,7 @@ export interface AccountDetails extends AccountSummary {
 export interface AccountInput {
   allowed_from_addresses: SenderIdentity[]
   derive_reply_from?: boolean
+  draft_identity_key?: string | null
   allowed_mutations?: MutationClass[] | null
   drafts_mailbox?: string | null
   allow_protocol_commands?: boolean
@@ -119,6 +121,7 @@ export interface ManagedPolicy {
 export interface LegacyAccountSource {
   allowed_from_addresses?: SenderIdentity[]
   derive_reply_from?: boolean
+  draft_identity_key?: string | null
   name: string
   full_name: string
   email_address: string

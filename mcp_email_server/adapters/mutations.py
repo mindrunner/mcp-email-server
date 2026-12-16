@@ -174,6 +174,9 @@ class ClassicMutationProvider:
             include_bcc_header=True,
             sender_override=account.sender(command.from_address),
         )
+        if isinstance(command, DraftAppendCommand) and account.draft_identity_key is not None:
+            # Thunderbird keeps a draft's From only when it knows the creating identity.
+            message["X-Identity-Key"] = account.draft_identity_key
         flags = r"(\Draft \Seen)" if command.flags is None else _validate_flags(list(command.flags))
         return await _bounded_mutation_call(
             self._handler.incoming_client.append_to_mailbox_with_outcome(
@@ -419,6 +422,7 @@ class LocalMutationBackend:
                 full_name=resolved.account.full_name,
                 allowed_from_addresses=resolved.account.allowed_from_addresses,
                 derive_reply_from=resolved.account.derive_reply_from,
+                draft_identity_key=resolved.account.draft_identity_key,
                 allowed_senders=tuple(resolved.settings.allowed_senders),
                 allowed_recipients=tuple(resolved.settings.allowed_recipients),
                 report_blocked_mutations=resolved.settings.report_blocked_mutations,

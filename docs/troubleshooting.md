@@ -180,7 +180,7 @@ sidecar itself is unparseable, repair or restore that sidecar manually; `reset`
 cannot safely infer its mode and therefore does not unlink the independent legacy
 source.
 
-Managed catalogs at v3, v4, v5, v6, v7, v8, or v9 migrate transactionally to v10 on
+Managed catalogs at v3, v4, v5, v6, v7, v8, v9, or v10 migrate transactionally to v11 on
 first access, preserving account, policy, binding, and secret rows and revisions.
 Sender overrides start empty. For sources before v8, local PGP/MIME decryption starts disabled. Sources before v7 also receive the
 nullable To-only cache field. Sources before v6 receive disabled protocol access.
@@ -193,7 +193,7 @@ or MCP process migrates it. Upgrade all catalog users together and restart every
 MCP client. If rolling back the package, restore the consistent pre-migration
 catalog backup too; do not edit the schema version manually, delete the catalog,
 or re-enter all accounts as a routine upgrade fix. Follow the
-[managed upgrade and rollback steps](configuration.md#upgrading-a-managed-catalog-to-v10).
+[managed upgrade and rollback steps](configuration.md#upgrading-a-managed-catalog-to-v11).
 
 Other older development schemas are still rejected. For those versions, select
 legacy mode, preserve the old file for rollback, and initialize a fresh

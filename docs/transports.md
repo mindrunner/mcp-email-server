@@ -56,6 +56,10 @@ replace the list; `--clear-allowed-from-addresses` restores primary-only sending
 `--derive-reply-from/--no-derive-reply-from` switches
 [reply sender derivation](configuration.md#reply-sender-derivation).
 
+`--draft-identity-key id4` stores the Thunderbird identity key written as
+`X-Identity-Key` on drafts that `save_draft` creates. Omission on update keeps
+the current value, and `--draft-identity-key ''` clears it.
+
 Both account commands also accept `--drafts-mailbox 'Exact mailbox name'`.
 Omission on add uses special-use Drafts discovery; omission on update preserves
 the current setting. Passing `--drafts-mailbox ''` clears the override and

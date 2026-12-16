@@ -558,7 +558,7 @@ test('removes sender identities and inherits the name when left blank', async ()
   }), { incoming: 'synthetic-secret', outgoing: null }, 1, target))
 })
 
-test('turns on reply sender derivation for a new account', async () => {
+test('turns on reply sender derivation and sets a Thunderbird identity key for a new account', async () => {
   const user = userEvent.setup()
   const api = createMockApi()
   render(<AccountsPanel api={api} target={target} />)
@@ -567,8 +567,9 @@ test('turns on reply sender derivation for a new account', async () => {
   await user.type(screen.getByLabelText('Password or app password'), 'synthetic-secret')
   await user.click(screen.getByText('Account details', { exact: true }))
   await user.click(screen.getByRole('checkbox', { name: 'Reply from the address the original was sent to' }))
+  await user.type(screen.getByLabelText('Thunderbird identity key (optional)'), 'id4')
   await user.click(screen.getByRole('button', { name: 'Add account' }))
   await waitFor(() => expect(api.createAccount).toHaveBeenCalledWith(expect.objectContaining({
-    derive_reply_from: true,
+    derive_reply_from: true, draft_identity_key: 'id4',
   }), { incoming: 'synthetic-secret', outgoing: null }, 1, target))
 })

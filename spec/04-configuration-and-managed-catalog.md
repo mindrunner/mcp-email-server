@@ -78,7 +78,7 @@ handle-bound DACL, owner, reparse-point, identity, and locking checks in spec 08
 
 ## Managed Account Lifecycle
 
-Each account owns an ordered `allowed_from_addresses` list of bounded, case-insensitively unique address patterns and optional display names. Empty lists authorize only the primary address. Legacy TOML accepts strings and pairs; the environment account accepts comma-separated patterns inheriting its name. Import previews and applies this authority with account revision checks. Each account also owns a boolean `derive_reply_from` (default false) on the same surfaces: legacy TOML, `MCP_EMAIL_SERVER_DERIVE_REPLY_FROM` for the environment account, the managed catalog, CLI `--derive-reply-from/--no-derive-reply-from`, the UI account editor, and import.
+Each account owns an ordered `allowed_from_addresses` list of bounded, case-insensitively unique address patterns and optional display names. Empty lists authorize only the primary address. Legacy TOML accepts strings and pairs; the environment account accepts comma-separated patterns inheriting its name. Import previews and applies this authority with account revision checks. Each account also owns a boolean `derive_reply_from` (default false) on the same surfaces: legacy TOML, `MCP_EMAIL_SERVER_DERIVE_REPLY_FROM` for the environment account, the managed catalog, CLI `--derive-reply-from/--no-derive-reply-from`, the UI account editor, and import. An optional `draft_identity_key` (1 to 64 letters, digits, `_`, `.` or `-`; environment `MCP_EMAIL_SERVER_DRAFT_IDENTITY_KEY`, CLI `--draft-identity-key` where an empty value clears it) lives on the same surfaces.
 
 Managed account operations are available through the shared application service:
 

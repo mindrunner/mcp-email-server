@@ -272,6 +272,7 @@ class LocalManagementBackend:
             tags=account.tags,
             allowed_from_addresses=account.allowed_from_addresses,
             derive_reply_from=account.derive_reply_from,
+            draft_identity_key=account.draft_identity_key,
         )
         cls._validate_legacy_account_snapshot(snapshot)
         return snapshot
@@ -383,6 +384,7 @@ class LocalManagementBackend:
                 drafts_mailbox=os.getenv("MCP_EMAIL_SERVER_DRAFTS_MAILBOX"),
                 allow_protocol_commands=cls._bool_environment("MCP_EMAIL_SERVER_ALLOW_PROTOCOL_COMMANDS", False),
                 derive_reply_from=cls._bool_environment("MCP_EMAIL_SERVER_DERIVE_REPLY_FROM", False),
+                draft_identity_key=os.getenv("MCP_EMAIL_SERVER_DRAFT_IDENTITY_KEY") or None,
                 allowed_mutations=(
                     list(
                         parse_mutations([
